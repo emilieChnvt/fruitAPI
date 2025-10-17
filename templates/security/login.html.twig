@@ -1,0 +1,76 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block body %}
+    <div style="max-width:400px; margin:50px auto; text-align:center;">
+        <h1>Connexion</h1>
+
+        <div id="login">
+            <input type="email" id="email" placeholder="Email" class="form-control mb-2" />
+            <input type="password" id="password" placeholder="Mot de passe" class="form-control mb-3" />
+            <button id="btn-login" class="btn btn-primary">Se connecter</button>
+        </div>
+
+        <div id="actions" style="display:none; margin-top:20px;">
+            <h3>✅ Connecté !</h3>
+            <button id="btn-pay" class="btn btn-success">Aller au paiement</button>
+        </div>
+
+        <div id="message" class="mt-3 text-danger"></div>
+    </div>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+        const API_URL = "https://localhost:8001/api";
+        const STRIPE_PUBLIC_KEY = "{{ stripe_public_key|default('pk_test_51RRRZV00G2uGcsexm0aZDeZIFgpIfxHz6estrmcaqgySv5pY25yNUbbiZX28Dbqkgodf2JcI7sFXRwd0qeT3In8Y00VM50npSe') }}";
+        const message = document.getElementById("message");
+
+        // Connexion via JWT
+        document.getElementById("btn-login").addEventListener("click", async () => {
+            const email = document.getElementById("email").value;
+            const password = document.getElementById("password").value;
+
+            const res = await fetch(`${API_URL}/login_check`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: email, password }),
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                localStorage.setItem("jwt", data.token);
+                document.getElementById("login").style.display = "none";
+                document.getElementById("actions").style.display = "block";
+                message.textContent = "";
+            } else {
+                message.textContent = "❌ Identifiants incorrects.";
+            }
+        });
+
+        // Paiement Stripe
+        document.getElementById("btn-pay").addEventListener("click", async () => {
+            const token = localStorage.getItem("jwt");
+            if (!token) {
+                message.textContent = "❌ Vous devez être connecté.";
+                return;
+            }
+
+            const res = await fetch(`https://localhost:8001/api/checkout`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            const data = await res.json();
+            if (data.id) {
+                const stripe = Stripe(STRIPE_PUBLIC_KEY);
+                await stripe.redirectToCheckout({ sessionId: data.id });
+            } else {
+                message.textContent = "❌ Erreur lors de la création du paiement.";
+            }
+        });
+    </script>
+{% endblock %}

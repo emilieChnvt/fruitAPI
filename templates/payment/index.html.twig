@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Make Payment{% endblock %}
+
+{% block body %}
+
+    <script src="https://js.stripe.com/v3/"></script>
+
+    <button id="checkout-button" data-turbo="false">Payer</button>
+
+    <script>
+        const stripe = Stripe('{{ stripe_public_key }}');
+
+        document.getElementById('checkout-button').addEventListener('click', () => {
+            fetch('/api/checkout', { method: 'POST' })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Erreur HTTP: ' + response.status);
+                    }
+                    return response.json(); // 💡 Ici on attend du JSON
+                })
+                .then(session => stripe.redirectToCheckout({ sessionId: session.id }))
+                .catch(error => console.error('Erreur:', error));
+        });
+    </script>
+
+
+{% endblock %}

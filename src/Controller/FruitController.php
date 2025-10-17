@@ -13,7 +13,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\SerializerInterface;
 
-#[Route('/api')]
 final class FruitController extends AbstractController
 {
     #[Route('/fruits',name: 'app_fruit_index', methods: ['GET'])]
@@ -26,7 +25,7 @@ final class FruitController extends AbstractController
         return $this->json($fruits, Response::HTTP_OK, [], ['groups' => 'fruits']);
     }
 
-    #[Route('/fruit/new/{idCategory}', name: 'app_fruit_new', methods: ['GET', 'POST'])]
+    #[Route('/api/fruit/new/{idCategory}', name: 'app_fruit_new', methods: ['GET', 'POST'])]
     public function new(
         Request $request,
         EntityManagerInterface $entityManager,
@@ -36,18 +35,24 @@ final class FruitController extends AbstractController
         FruitRepository $fruitRepository
     ): Response
     {
+        $user = $this->getUser();
+        if (!$user) {
+            return $this->json(['error' => 'Utilisateur non authentifié'], Response::HTTP_UNAUTHORIZED);
+        }
+        $fruit = $serializer->deserialize($request->getContent(), Fruit::class, 'json');
+
         $category = $categoryRepository->find($idCategory);
         if(!$category){
             return $this->json('Categorie non existente', Response::HTTP_NOT_FOUND);
         }
 
-        $fruit = $serializer->deserialize($request->getContent(), Fruit::class, 'json');
         $existingFruit = $fruitRepository->findOneBy(['name' => $fruit->getName()]);
         if($existingFruit){
             return $this->json('Le fruit existe déja', Response::HTTP_CONFLICT);
         }
 
         $fruit->setCategory($category);
+        $fruit->setOfProfile($user->getProfile());
         $entityManager->persist($fruit);
         $entityManager->flush();
 
@@ -65,9 +70,19 @@ final class FruitController extends AbstractController
     ////a voir
 
 
-    #[Route('/fruit/edit/{id}/category/{idCategory}', name: 'app_fruit_edit', methods: ['PATCH', 'POST'])]
+    #[Route('/api/fruit/edit/{id}/{idCategory}', name: 'app_fruit_edit', methods: ['PATCH', 'POST'])]
     public function edit(FruitRepository $fruitRepository ,Fruit $fruit, $idCategory,Request $request, CategoryRepository $categoryRepository, SerializerInterface $serializer, EntityManagerInterface $entityManager): Response
     {
+        $user = $this->getUser();
+        if (!$user) {
+            return $this->json(['error' => 'Utilisateur non authentifié'], Response::HTTP_UNAUTHORIZED);
+        }
+        if($user->getProfile()->getId() != $fruit->getOfProfile()->getId()){
+            return $this->json("vous ne pouvez pas edit ce fruit, car ce nest pas vous qui l'avez crée", Response::HTTP_UNAUTHORIZED);
+
+        }
+
+
         if(!$fruit){
             return $this->json('Fruit non trouvé',Response::HTTP_NOT_FOUND);
         }
@@ -81,7 +96,7 @@ final class FruitController extends AbstractController
             $request->getContent(),
             Fruit::class,
             'json',
-            ['object_to_populate' => $fruit]
+            ['object_to_populate' => $fruit] // si on met pas ca, ca crée un autre fruit
         );
         $existingFruit = $fruitRepository->findOneBy(['name' => $fruit->getName()]);
         if ($existingFruit && $existingFruit->getId() !== $fruit->getId()) {
@@ -97,9 +112,18 @@ final class FruitController extends AbstractController
     }
 
 
-    #[Route('/fruit/delete/{id}', name: 'app_fruit_delete', methods: ['DELETE'])]
+    #[Route('/api/fruit/delete/{id}', name: 'app_fruit_delete', methods: ['DELETE'])]
     public function delete( Fruit $fruit, EntityManagerInterface $entityManager): Response
     {
+        $user = $this->getUser();
+        if (!$user) {
+            return $this->json(['error' => 'Utilisateur non authentifié'], Response::HTTP_UNAUTHORIZED);
+        }
+        if($user->getProfile()->getId() != $fruit->getOfProfile()->getId()){
+            return $this->json("vous ne pouvez pas delete ce fruit, car ce nest pas vous qui l'avez crée", Response::HTTP_UNAUTHORIZED);
+
+        }
+
 
         if(!$fruit){
             return $this->json('Fruit non existent', Response::HTTP_NOT_FOUND);

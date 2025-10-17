@@ -27,6 +27,11 @@ class Fruit
     #[Groups('fruits')]
     private ?Category $category = null;
 
+    #[ORM\ManyToOne(inversedBy: 'fruits')]
+    #[Groups('fruits')]
+
+    private ?Profile $ofProfile = null;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -64,6 +69,18 @@ class Fruit
     public function setCategory(?Category $category): static
     {
         $this->category = $category;
+
+        return $this;
+    }
+
+    public function getOfProfile(): ?Profile
+    {
+        return $this->ofProfile;
+    }
+
+    public function setOfProfile(?Profile $ofProfile): static
+    {
+        $this->ofProfile = $ofProfile;
 
         return $this;
     }
